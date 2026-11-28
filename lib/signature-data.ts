@@ -1,4 +1,4 @@
-export type SignatureTemplate = 'executive' | 'modern' | 'compact' | 'premium'
+export type SignatureTemplate = 'executive' | 'modern' | 'compact' | 'premium' | 'dual-image'
 
 export interface SignatureData {
   id: string; name: string; createdAt: number; updatedAt: number
@@ -30,6 +30,7 @@ export const TEMPLATE_INFO: Record<SignatureTemplate, { name: string; descriptio
   modern: { name: 'Modern', description: 'Modern horizontal layout with a brand-color accent and compact social icons.' },
   compact: { name: 'Compact', description: 'Minimal-height design optimized specifically for Gmail daily emails.' },
   premium: { name: 'Premium', description: 'Strong brand color and polished hierarchy while remaining lightweight.' },
+  'dual-image': { name: 'Dual Image', description: 'Balanced professional layout with employee photo, identity and company logo.' },
 }
 export function demoSignatureData(): SignatureData { return { ...defaultSignatureData, fullName: 'Vikas Kumar', jobTitle: 'Data Analyst', emailAddress: 'vikas@asharam.com', mobileNumber: '+91 90263 52505', companyName: 'Asha Ram And Sons', linkedin: 'https://www.linkedin.com/in/vikas-kumar', template: 'executive' } }
 export const templateIds = Object.keys(TEMPLATE_INFO) as SignatureTemplate[]

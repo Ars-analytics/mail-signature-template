@@ -1,17 +1,17 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { SignatureData, calculateSignatureSizeKB, socialFields, validateGmailSafety } from '@/lib/signature-data'
-import { generatePlainText, generateSignatureHTML } from '@/lib/email-html-generator'
+import type { SignatureData } from '@/lib/signature-data'
+import { calculateSignatureSizeKB, socialFields, validateGmailSafety } from '@/lib/signature-data'
+import { generatePlainText } from '@/lib/email-html-generator'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Copy, Code2, Check, ShieldCheck, Mail } from 'lucide-react'
 
-export function SignaturePreview({ data, onCopy }: { data: SignatureData; onCopy?: () => void }) {
+export function SignaturePreview({ data, html, onCopy }: { data: SignatureData; html: string; onCopy?: () => void }) {
   const [tab, setTab] = useState<'visual' | 'code'>('visual')
   const [testMode, setTestMode] = useState(false)
-  const html = useMemo(() => generateSignatureHTML(data, data.template), [data])
   const safety = useMemo(() => validateGmailSafety(html), [html])
   const copyRich = async () => {
     const plain = generatePlainText(data)

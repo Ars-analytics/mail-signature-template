@@ -3,7 +3,28 @@ import { SignatureData, SignatureTemplate, logoSource, phoneHref, socialFields, 
 const esc = (value = '') => value.replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#039;', '"': '&quot;' })[character] || character)
 const url = (value = '') => /^(https?:\/\/|mailto:|tel:)/i.test(value) ? value : '#'
 const clean = (value: string) => value.replace(/^https?:\/\//i, '').replace(/\/$/, '')
-const image = (src: string, width: number, height: number, alt: string) => src ? `<img src="${esc(src)}" width="${width}" height="${height}" alt="${esc(alt)}" style="display:block;border:0;outline:none;text-decoration:none;max-width:${width}px;height:auto;">` : ''
+
+function safeImageUrl(src: string) {
+  try {
+    const parsed = new URL(src)
+    const hostname = parsed.hostname.toLowerCase()
+    const privateIpv4 = /^(0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(hostname)
+    if (parsed.protocol !== 'https:' || !hostname.includes('.') || parsed.username || parsed.password) return ''
+    if (privateIpv4 || hostname === 'localhost' || hostname.endsWith('.localhost') || hostname.endsWith('.local')) return ''
+    return parsed.href
+  } catch {
+    return ''
+  }
+}
+
+const image = (src: string, width: number, height: number, alt: string, extraStyle = '') => {
+  const source = safeImageUrl(src)
+  const safeWidth = Number.isFinite(width) ? Math.max(1, Math.min(Math.round(width), 320)) : 120
+  const safeHeight = Number.isFinite(height) ? Math.max(1, Math.min(Math.round(height), 240)) : 64
+  return source
+    ? `<img src="${esc(source)}" width="${safeWidth}" height="${safeHeight}" alt="${esc(alt)}" style="display:block;border:0;outline:none;text-decoration:none;width:${safeWidth}px;max-width:${safeWidth}px;height:auto;max-height:${safeHeight}px;${extraStyle}">`
+    : ''
+}
 const link = (href: string, text: string, color: string) => `<a href="${esc(url(href))}" style="color:${esc(color)};text-decoration:none;">${esc(text)}</a>`
 const iconUrls: Record<string, string> = {
   linkedin: 'https://www.google.com/s2/favicons?domain=linkedin.com&sz=32', instagram: 'https://www.google.com/s2/favicons?domain=instagram.com&sz=32', facebook: 'https://www.google.com/s2/favicons?domain=facebook.com&sz=32', twitter: 'https://www.google.com/s2/favicons?domain=x.com&sz=32', youtube: 'https://www.google.com/s2/favicons?domain=youtube.com&sz=32', whatsapp: 'https://www.google.com/s2/favicons?domain=whatsapp.com&sz=32',
@@ -46,26 +67,32 @@ function identity(data: SignatureData, compact = false) {
 }
 
 function signatureTable(data: SignatureData, template: SignatureTemplate) {
-  const logo = data.showCompanyLogo ? logoSource(data) : ''
-  const photo = data.showEmployeePhoto ? data.employeePhoto : ''
-  const logoWidth = Math.min(Math.max(data.logoSize, 80), 120)
-  const logoHeight = Math.min(Math.max(data.logoHeight, 32), 64)
-  const photoSize = Math.min(Math.max(data.avatarSize || 60, 45), 65)
+  const logo = data.showCompanyLogo ? safeImageUrl(logoSource(data)) : ''
+  const photo = data.showEmployeePhoto ? safeImageUrl(data.employeePhoto) : ''
+  const logoWidth = Number.isFinite(data.logoSize) ? Math.min(Math.max(data.logoSize, 80), 120) : 120
+  const logoHeight = Number.isFinite(data.logoHeight) ? Math.min(Math.max(data.logoHeight, 32), 64) : 64
+  const photoSize = Number.isFinite(data.avatarSize) ? Math.min(Math.max(data.avatarSize || 60, 45), 65) : 60
   const photoRadius = data.photoShape === 'circle' ? '50%' : data.photoShape === 'rounded' ? '8px' : '0'
-  const photoMarkup = photo ? image(photo, photoSize, photoSize, `${data.fullName || 'Employee'} profile photo`).replace('height:auto;', `height:${photoSize}px;object-fit:cover;border-radius:${photoRadius};`) : ''
-  const logoMarkup = logo ? image(logo, logoWidth, logoHeight, data.companyName || 'Company logo') : ''
+  const photoMarkup = photo ? image(photo, photoSize, photoSize, `${data.fullName || 'Employee'} profile photo`, `height:${photoSize}px;object-fit:cover;border-radius:${photoRadius};`) : ''
+  const logoMarkup = logo ? image(logo, logoWidth, logoHeight, data.companyName || 'Company logo', 'object-fit:contain;') : ''
   const contacts = `${contactRow(data)}${addressRow(data)}${socials(data)}`
+  const contactTable = contacts ? `<table cellpadding="0" cellspacing="0" border="0">${contacts}</table>` : ''
   const photoCell = photoMarkup ? `<td style="vertical-align:middle;padding-right:12px;">${photoMarkup}</td>` : ''
   const logoCell = logoMarkup ? `<td style="vertical-align:middle;padding-left:16px;border-left:1px solid ${esc(data.accentColor)};">${logoMarkup}</td>` : ''
-  const identityCell = `<td style="vertical-align:top;padding-left:12px;">${identity(data)}${contacts}</td>`
+  const identityCell = `<td style="vertical-align:top;padding-left:12px;">${identity(data)}${contactTable}</td>`
+  if (template === 'dual-image') {
+    const photoColumn = photoMarkup ? `<td width="${photoSize + 20}" style="vertical-align:middle;padding-right:14px;text-align:center;">${photoMarkup}</td>` : ''
+    const logoColumn = logoMarkup ? `<td width="${logoWidth + 24}" style="vertical-align:middle;padding-left:14px;text-align:center;">${logoMarkup}</td>` : ''
+    return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:720px;border-collapse:collapse;"><tr>${photoColumn}<td style="vertical-align:middle;text-align:left;padding:0 14px;${photoMarkup ? `border-left:1px solid ${esc(data.accentColor)};` : ''}${logoMarkup ? `border-right:1px solid ${esc(data.accentColor)};` : ''}">${identity(data)}${contactTable}</td>${logoColumn}</tr></table>`
+  }
   if (template === 'compact') {
-    return `<table cellpadding="0" cellspacing="0" border="0"><tr>${photoMarkup ? `<td style="vertical-align:middle;padding-right:9px;">${photoMarkup}</td>` : ''}<td style="vertical-align:middle;padding:0 10px 0 0;${photoMarkup ? `border-left:2px solid ${esc(data.accentColor)};padding-left:9px;` : ''}">${identity(data, true)}${contacts}</td>${logoMarkup ? `<td style="vertical-align:middle;padding-left:10px;border-left:1px solid ${esc(data.accentColor)};">${logoMarkup}</td>` : ''}</tr></table>`
+    return `<table cellpadding="0" cellspacing="0" border="0"><tr>${photoMarkup ? `<td style="vertical-align:middle;padding-right:9px;">${photoMarkup}</td>` : ''}<td style="vertical-align:middle;padding:0 10px 0 0;${photoMarkup ? `border-left:2px solid ${esc(data.accentColor)};padding-left:9px;` : ''}">${identity(data, true)}${contactTable}</td>${logoMarkup ? `<td style="vertical-align:middle;padding-left:10px;border-left:1px solid ${esc(data.accentColor)};">${logoMarkup}</td>` : ''}</tr></table>`
   }
   if (template === 'modern') {
-    return `<table cellpadding="0" cellspacing="0" border="0"><tr>${logoMarkup ? `<td style="vertical-align:middle;padding-right:10px;">${logoMarkup}</td>` : ''}${photoMarkup ? `<td style="vertical-align:middle;padding-right:14px;${logoMarkup ? `border-left:1px solid ${esc(data.accentColor)};padding-left:10px;` : ''}">${photoMarkup}</td>` : ''}<td style="vertical-align:top;border-left:3px solid ${esc(data.accentColor)};padding-left:13px;">${identity(data)}${contacts}</td></tr></table>`
+    return `<table cellpadding="0" cellspacing="0" border="0"><tr>${logoMarkup ? `<td style="vertical-align:middle;padding-right:10px;">${logoMarkup}</td>` : ''}${photoMarkup ? `<td style="vertical-align:middle;padding-right:14px;${logoMarkup ? `border-left:1px solid ${esc(data.accentColor)};padding-left:10px;` : ''}">${photoMarkup}</td>` : ''}<td style="vertical-align:top;border-left:3px solid ${esc(data.accentColor)};padding-left:13px;">${identity(data)}${contactTable}</td></tr></table>`
   }
   if (template === 'premium') {
-    return `<table cellpadding="0" cellspacing="0" border="0"><tr>${photoMarkup ? `<td style="vertical-align:middle;padding-right:12px;border-left:4px solid ${esc(data.accentColor)};padding-left:10px;">${photoMarkup}</td>` : ''}<td style="vertical-align:top;padding:0 12px;${!photoMarkup ? `border-left:4px solid ${esc(data.accentColor)};padding-left:10px;` : ''}">${identity(data)}${contacts}</td>${logoMarkup ? `<td style="vertical-align:middle;padding-left:14px;border-left:1px solid ${esc(data.accentColor)};">${logoMarkup}</td>` : ''}</tr></table>`
+    return `<table cellpadding="0" cellspacing="0" border="0"><tr>${photoMarkup ? `<td style="vertical-align:middle;padding-right:12px;border-left:4px solid ${esc(data.accentColor)};padding-left:10px;">${photoMarkup}</td>` : ''}<td style="vertical-align:top;padding:0 12px;${!photoMarkup ? `border-left:4px solid ${esc(data.accentColor)};padding-left:10px;` : ''}">${identity(data)}${contactTable}</td>${logoMarkup ? `<td style="vertical-align:middle;padding-left:14px;border-left:1px solid ${esc(data.accentColor)};">${logoMarkup}</td>` : ''}</tr></table>`
   }
   return `<table cellpadding="0" cellspacing="0" border="0"><tr>${photoCell}${identityCell}${logoCell}</tr><tr><td colspan="3" style="padding-top:7px;border-top:1px solid ${esc(data.accentColor)};"></td></tr></table>`
 }
