@@ -1,14 +1,13 @@
 'use client'
 import { useState } from 'react'
-import { SignatureData } from '@/lib/signature-data'
-import { generateSignatureHTML, generatePlainText } from '@/lib/email-html-generator'
+import type { SignatureData } from '@/lib/signature-data'
+import { generatePlainText } from '@/lib/email-html-generator'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Copy, Download, Check } from 'lucide-react'
 
-export function ExportPanel({ data }: { data: SignatureData }) {
+export function ExportPanel({ data, html }: { data: SignatureData; html: string }) {
   const [copied, setCopied] = useState('')
-  const html = generateSignatureHTML(data, data.template)
   const notify = (label: string) => { setCopied(label); window.setTimeout(() => setCopied(''), 1800) }
   const copyHtml = async () => { await navigator.clipboard?.writeText(html); notify('HTML copied') }
   const copySignature = async () => { const plain = generatePlainText(data); if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]); else await navigator.clipboard?.writeText(html); notify('Signature copied') }

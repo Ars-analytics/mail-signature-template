@@ -3,8 +3,12 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'v0 App',
-  description: 'Created with v0',
+  title: {
+    default: 'Email Signature Studio',
+    template: '%s | Email Signature Studio',
+  },
+  description: 'Create a polished email signature and securely apply it to your Gmail send-as addresses.',
+  applicationName: 'Email Signature Studio',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -28,8 +32,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   colorScheme: 'light dark',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
-    { media: '(prefers-color-scheme: dark)', color: 'black' },
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#111111' },
   ],
 }
 
