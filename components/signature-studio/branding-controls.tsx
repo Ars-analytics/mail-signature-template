@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import type { SignatureData } from '@/lib/signature-data'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -19,6 +20,19 @@ const themes = [
 
 type ImageField = 'employeePhoto' | 'companyLogo' | 'promotionalBanner'
 type Change = (field: keyof SignatureData, value: string | number | boolean) => void
+
+const SIGN_IN_REQUIRED = 'Uploads require an account. Hosted HTTPS image URLs work without one.'
+
+function UploadError({ message }: { message: string }) {
+  if (!message) return null
+
+  const signInRequired = message === SIGN_IN_REQUIRED
+  return (
+    <p className="text-sm text-destructive" role="alert">
+      {message}{signInRequired && <> <Link href="/sign-in" className="underline underline-offset-4">Sign in</Link></>}
+    </p>
+  )
+}
 
 function externalImageUrl(value: string) {
   try {
@@ -45,6 +59,7 @@ export function BrandingControls({ data, onChange }: { data: SignatureData; onCh
       formData.append('file', file)
       const response = await fetch('/api/upload-logo', { method: 'POST', body: formData })
       const payload = await response.json().catch(() => ({})) as { url?: string; error?: string }
+      if (response.status === 401) throw new Error(SIGN_IN_REQUIRED)
       if (!response.ok || !payload.url || !externalImageUrl(payload.url)) {
         throw new Error(payload.error || 'The image could not be uploaded. Please try again.')
       }
@@ -98,7 +113,7 @@ export function BrandingControls({ data, onChange }: { data: SignatureData; onCh
               </>
             )}
           </label>
-          {uploadErrors.employeePhoto && <p className="text-sm text-destructive" role="alert">{uploadErrors.employeePhoto}</p>}
+          <UploadError message={uploadErrors.employeePhoto} />
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="employeePhotoUrl">Employee image URL</FieldLabel>
@@ -153,7 +168,7 @@ export function BrandingControls({ data, onChange }: { data: SignatureData; onCh
             <input
               className="sr-only"
               type="file"
-              accept="image/png,image/jpeg,image/gif,image/svg+xml,image/webp"
+              accept="image/png,image/jpeg,image/gif,image/webp"
               disabled={uploading === 'companyLogo'}
               onChange={event => {
                 const file = event.target.files?.[0]
@@ -168,11 +183,11 @@ export function BrandingControls({ data, onChange }: { data: SignatureData; onCh
             ) : (
               <>
                 <span className="font-medium">Upload Company Logo</span>
-                <span className="text-xs text-muted-foreground">PNG, SVG, JPG or WebP · up to 5 MB</span>
+                <span className="text-xs text-muted-foreground">PNG, JPG or WebP · up to 5 MB</span>
               </>
             )}
           </label>
-          {uploadErrors.companyLogo && <p className="text-sm text-destructive" role="alert">{uploadErrors.companyLogo}</p>}
+          <UploadError message={uploadErrors.companyLogo} />
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="logoUrl">Use logo from URL</FieldLabel>
@@ -247,7 +262,7 @@ export function BrandingControls({ data, onChange }: { data: SignatureData; onCh
               </>
             )}
           </label>
-          {uploadErrors.promotionalBanner && <p className="text-sm text-destructive" role="alert">{uploadErrors.promotionalBanner}</p>}
+          <UploadError message={uploadErrors.promotionalBanner} />
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="promotionalBanner">Banner image URL</FieldLabel>
