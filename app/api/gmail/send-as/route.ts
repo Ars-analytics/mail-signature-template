@@ -18,9 +18,44 @@ interface SendAsAlias {
   verificationStatus?: string
 }
 
+interface GmailApiErrorPayload {
+  error?: {
+    errors?: Array<{ reason?: string }>
+    status?: string
+  }
+}
+
+async function gmailApiFailure(response: Response, action: 'load_addresses' | 'update_signature') {
+  const payload = await response.json().catch(() => ({})) as GmailApiErrorPayload
+  const providerError = payload.error
+  const reason = providerError?.errors?.find(item => typeof item.reason === 'string')?.reason ?? providerError?.status
+
+  console.error('[gmail] Gmail API request failed', { status: response.status, reason })
+
+  let code = 'gmail_api_error'
+  let message: string
+  if (reason === 'accessNotConfigured' || reason === 'serviceDisabled') {
+    code = 'gmail_api_disabled'
+    message = 'Gmail API is not enabled for the Google Cloud project used by this connector. Enable Gmail API in Google Cloud Console, then retry.'
+  } else if (reason === 'insufficientPermissions' || reason === 'insufficient_scope') {
+    code = 'gmail_scope_missing'
+    message = 'The Google authorization is missing Gmail signature-settings access. Reconnect Gmail and approve the requested permission.'
+  } else if (response.status === 429 || reason === 'userRateLimitExceeded' || reason === 'rateLimitExceeded') {
+    code = 'gmail_rate_limited'
+    message = 'Google temporarily limited Gmail API requests. Wait briefly, then retry.'
+  } else {
+    const requestName = action === 'load_addresses' ? 'address request' : 'signature update'
+    message = `Google’s Gmail API rejected the ${requestName} (HTTP ${response.status}${reason ? `; ${reason}` : ''}). Check Gmail API enablement and your Google Workspace account restrictions.`
+  }
+
+  return NextResponse.json(
+    { code, error: message },
+    { status: 502, headers: { 'Cache-Control': 'no-store' } },
+  )
+}
+
 async function listAliases(token: string) {
-  const url = new URL('https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs')
-  url.searchParams.set('fields', 'sendAs(email,isPrimary,verificationStatus)')
+  const url = 'https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs'
 
   return fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
@@ -46,7 +81,11 @@ export async function GET() {
     token = await getGmailAccessToken(session.user.id)
   } catch (error) {
     if (isGmailAuthorizationRequired(error)) return authorizationRequired()
-    return NextResponse.json({ error: 'Gmail addresses could not be loaded.' }, { status: 502 })
+    console.error('[gmail] Connect token retrieval failed', { name: error instanceof Error ? error.name : 'unknown' })
+    return NextResponse.json(
+      { code: 'gmail_token_unavailable', error: 'The Gmail connection is unavailable to the server. Reconnect Gmail and try again.' },
+      { status: 502 },
+    )
   }
 
   try {
@@ -55,9 +94,7 @@ export async function GET() {
       clearGmailTokenCache(session.user.id)
       return authorizationRequired()
     }
-    if (!response.ok) {
-      return NextResponse.json({ error: 'Gmail addresses could not be loaded.' }, { status: 502 })
-    }
+    if (!response.ok) return gmailApiFailure(response, 'load_addresses')
 
     const payload = await response.json() as { sendAs?: SendAsAlias[] }
     const addresses = (payload.sendAs ?? [])
@@ -65,8 +102,12 @@ export async function GET() {
       .map(alias => ({ email: alias.email, isPrimary: Boolean(alias.isPrimary) }))
 
     return NextResponse.json({ addresses }, { headers: { 'Cache-Control': 'no-store' } })
-  } catch {
-    return NextResponse.json({ error: 'Gmail addresses could not be loaded.' }, { status: 502 })
+  } catch (error) {
+    console.error('[gmail] Gmail address request failed', { name: error instanceof Error ? error.name : 'unknown' })
+    return NextResponse.json(
+      { code: 'gmail_network_error', error: 'Could not reach Gmail. Check your connection and retry.' },
+      { status: 502 },
+    )
   }
 }
 
@@ -111,7 +152,11 @@ export async function POST(request: Request) {
     token = await getGmailAccessToken(session.user.id)
   } catch (error) {
     if (isGmailAuthorizationRequired(error)) return authorizationRequired()
-    return NextResponse.json({ error: 'Gmail could not be updated.' }, { status: 502 })
+    console.error('[gmail] Connect token retrieval failed', { name: error instanceof Error ? error.name : 'unknown' })
+    return NextResponse.json(
+      { code: 'gmail_token_unavailable', error: 'The Gmail connection is unavailable to the server. Reconnect Gmail and try again.' },
+      { status: 502 },
+    )
   }
 
   try {
@@ -120,9 +165,7 @@ export async function POST(request: Request) {
       clearGmailTokenCache(session.user.id)
       return authorizationRequired()
     }
-    if (!aliasesResponse.ok) {
-      return NextResponse.json({ error: 'Gmail could not be updated.' }, { status: 502 })
-    }
+    if (!aliasesResponse.ok) return gmailApiFailure(aliasesResponse, 'update_signature')
 
     const aliases = (await aliasesResponse.json() as { sendAs?: SendAsAlias[] }).sendAs ?? []
     const allowedAlias = aliases.find(alias =>
@@ -151,9 +194,7 @@ export async function POST(request: Request) {
       clearGmailTokenCache(session.user.id)
       return authorizationRequired()
     }
-    if (!response.ok) {
-      return NextResponse.json({ error: 'Gmail could not be updated. Check your account permissions and try again.' }, { status: 502 })
-    }
+    if (!response.ok) return gmailApiFailure(response, 'update_signature')
 
     return NextResponse.json({ updated: true, email: allowedAlias.email }, { headers: { 'Cache-Control': 'no-store' } })
   } catch {

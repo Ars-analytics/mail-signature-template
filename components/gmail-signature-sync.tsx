@@ -120,7 +120,19 @@ export function GmailSignatureSync({ signatureData }: { signatureData: Signature
             </Button>
           </div>
         ) : error ? (
-          <p className="text-sm text-destructive" role="alert">Gmail addresses could not be loaded. Please refresh and try again.</p>
+          <div className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+            <p className="text-sm text-destructive" role="alert">{error.message || 'Gmail addresses could not be loaded. Please try again.'}</p>
+            {error.code === 'gmail_scope_missing' || error.code === 'gmail_token_unavailable' ? (
+              <Button variant="outline" className="w-fit" onClick={connectGmail} disabled={isConnecting}>
+                {isConnecting ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <ExternalLink data-icon="inline-start" />}
+                Reconnect Gmail
+              </Button>
+            ) : (
+              <Button variant="outline" className="w-fit" onClick={() => void mutate()} disabled={isLoading}>
+                <RefreshCw data-icon="inline-start" />Retry loading addresses
+              </Button>
+            )}
+          </div>
         ) : isLoading || !data ? (
           <p className="text-sm text-muted-foreground" role="status">Loading Gmail send-as addresses…</p>
         ) : data.addresses.length === 0 ? (
