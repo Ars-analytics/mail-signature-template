@@ -1,4 +1,4 @@
-export type SignatureTemplate = 'executive' | 'modern' | 'compact' | 'premium' | 'dual-image'
+export type SignatureTemplate = 'executive' | 'modern' | 'compact' | 'premium' | 'dual-image' | 'brand-banner'
 
 export interface SignatureData {
   id: string; name: string; createdAt: number; updatedAt: number
@@ -10,7 +10,7 @@ export interface SignatureData {
   linkedin: string; instagram: string; facebook: string; twitter: string; youtube: string; whatsapp: string
   primaryColor: string; secondaryColor: string; accentColor: string; textColor: string
   ctaText: string; ctaUrl: string; disclaimerText: string; promotionalBanner: string; slogan: string
-  template: SignatureTemplate; logoSize: number; logoHeight: number; avatarSize: number; socialIconSize: number; fontSize: number; fontFamily: string
+  template: SignatureTemplate; logoSize: number; logoHeight: number; avatarSize: number; bannerWidth: number; socialIconSize: number; fontSize: number; fontFamily: string
   showAddress: boolean; showSocials: boolean; showContactIcons: boolean; showTagline: boolean
   socialIconStyle: 'monochrome' | 'brand'; contactLayout: 'vertical' | 'compact'
 }
@@ -21,7 +21,7 @@ export const defaultSignatureData: SignatureData = {
   companyName: '', companyLogo: '', logoUrl: '', showCompanyLogo: true, logoAlignment: 'left', headOfficeAddress: '', branchAddress: '', companyWebsite: '', companyPhone: '', companyEmail: '',
   linkedin: '', instagram: '', facebook: '', twitter: '', youtube: '', whatsapp: '',
   primaryColor: '#0f172a', secondaryColor: '#64748b', accentColor: '#2563EB', textColor: '#111827', ctaText: 'Learn More', ctaUrl: '', disclaimerText: '', promotionalBanner: '', slogan: '',
-  template: 'executive', logoSize: 120, logoHeight: 70, avatarSize: 0, socialIconSize: 16, fontSize: 14, fontFamily: 'Arial, sans-serif', showAddress: false, showSocials: true, showContactIcons: false, showTagline: false, socialIconStyle: 'monochrome', contactLayout: 'compact',
+  template: 'executive', logoSize: 120, logoHeight: 70, avatarSize: 0, bannerWidth: 620, socialIconSize: 16, fontSize: 14, fontFamily: 'Arial, sans-serif', showAddress: false, showSocials: true, showContactIcons: false, showTagline: false, socialIconStyle: 'monochrome', contactLayout: 'compact',
 }
 
 export interface SavedSignature { id: string; name: string; data: SignatureData; createdAt: number; updatedAt: number }
@@ -31,6 +31,7 @@ export const TEMPLATE_INFO: Record<SignatureTemplate, { name: string; descriptio
   compact: { name: 'Compact', description: 'Minimal-height design optimized specifically for Gmail daily emails.' },
   premium: { name: 'Premium', description: 'Strong brand color and polished hierarchy while remaining lightweight.' },
   'dual-image': { name: 'Dual Image', description: 'Balanced professional layout with employee photo, identity and company logo.' },
+  'brand-banner': { name: 'Brand Banner', description: 'Photo, company logo, contact details, and campaign banner.' },
 }
 export function demoSignatureData(): SignatureData { return { ...defaultSignatureData, fullName: 'Vikas Kumar', jobTitle: 'Data Analyst', emailAddress: 'vikas@asharam.com', mobileNumber: '+91 90263 52505', companyName: 'Asha Ram And Sons', linkedin: 'https://www.linkedin.com/in/vikas-kumar', template: 'executive' } }
 export const templateIds = Object.keys(TEMPLATE_INFO) as SignatureTemplate[]

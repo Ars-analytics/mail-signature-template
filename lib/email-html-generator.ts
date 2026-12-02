@@ -19,8 +19,8 @@ function safeImageUrl(src: string) {
 
 const image = (src: string, width: number, height: number, alt: string, extraStyle = '') => {
   const source = safeImageUrl(src)
-  const safeWidth = Number.isFinite(width) ? Math.max(1, Math.min(Math.round(width), 320)) : 120
-  const safeHeight = Number.isFinite(height) ? Math.max(1, Math.min(Math.round(height), 240)) : 64
+  const safeWidth = Number.isFinite(width) ? Math.max(1, Math.min(Math.round(width), 720)) : 120
+  const safeHeight = Number.isFinite(height) ? Math.max(1, Math.min(Math.round(height), 320)) : 64
   return source
     ? `<img src="${esc(source)}" width="${safeWidth}" height="${safeHeight}" alt="${esc(alt)}" style="display:block;border:0;outline:none;text-decoration:none;width:${safeWidth}px;max-width:${safeWidth}px;height:auto;max-height:${safeHeight}px;${extraStyle}">`
     : ''
@@ -69,12 +69,17 @@ function identity(data: SignatureData, compact = false) {
 function signatureTable(data: SignatureData, template: SignatureTemplate) {
   const logo = data.showCompanyLogo ? safeImageUrl(logoSource(data)) : ''
   const photo = data.showEmployeePhoto ? safeImageUrl(data.employeePhoto) : ''
-  const logoWidth = Number.isFinite(data.logoSize) ? Math.min(Math.max(data.logoSize, 80), 120) : 120
-  const logoHeight = Number.isFinite(data.logoHeight) ? Math.min(Math.max(data.logoHeight, 32), 64) : 64
-  const photoSize = Number.isFinite(data.avatarSize) ? Math.min(Math.max(data.avatarSize || 60, 45), 65) : 60
+  const logoWidth = Number.isFinite(data.logoSize) ? Math.min(Math.max(data.logoSize, 72), 240) : 120
+  const logoHeight = Number.isFinite(data.logoHeight) ? Math.min(Math.max(data.logoHeight, 48), 160) : 70
+  const photoSize = Number.isFinite(data.avatarSize) ? Math.min(Math.max(data.avatarSize || 60, 60), 100) : 60
   const photoRadius = data.photoShape === 'circle' ? '50%' : data.photoShape === 'rounded' ? '8px' : '0'
   const photoMarkup = photo ? image(photo, photoSize, photoSize, `${data.fullName || 'Employee'} profile photo`, `height:${photoSize}px;object-fit:cover;border-radius:${photoRadius};`) : ''
   const logoMarkup = logo ? image(logo, logoWidth, logoHeight, data.companyName || 'Company logo', 'object-fit:contain;') : ''
+  const bannerWidth = Number.isFinite(data.bannerWidth) ? Math.min(Math.max(Math.round(data.bannerWidth), 320), 720) : 620
+  const banner = data.promotionalBanner ? safeImageUrl(data.promotionalBanner) : ''
+  const bannerMarkup = banner
+    ? `<img src="${esc(banner)}" width="${bannerWidth}" alt="${esc(data.companyName ? `${data.companyName} promotional banner` : 'Company promotional banner')}" style="display:block;border:0;outline:none;text-decoration:none;width:100%;max-width:${bannerWidth}px;height:auto;object-fit:contain;">`
+    : ''
   const contacts = `${contactRow(data)}${addressRow(data)}${socials(data)}`
   const contactTable = contacts ? `<table cellpadding="0" cellspacing="0" border="0">${contacts}</table>` : ''
   const photoCell = photoMarkup ? `<td style="vertical-align:middle;padding-right:12px;">${photoMarkup}</td>` : ''
@@ -84,6 +89,13 @@ function signatureTable(data: SignatureData, template: SignatureTemplate) {
     const photoColumn = photoMarkup ? `<td width="${photoSize + 20}" style="vertical-align:middle;padding-right:14px;text-align:center;">${photoMarkup}</td>` : ''
     const logoColumn = logoMarkup ? `<td width="${logoWidth + 24}" style="vertical-align:middle;padding-left:14px;text-align:center;">${logoMarkup}</td>` : ''
     return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:720px;border-collapse:collapse;"><tr>${photoColumn}<td style="vertical-align:middle;text-align:left;padding:0 14px;${photoMarkup ? `border-left:1px solid ${esc(data.accentColor)};` : ''}${logoMarkup ? `border-right:1px solid ${esc(data.accentColor)};` : ''}">${identity(data)}${contactTable}</td>${logoColumn}</tr></table>`
+  }
+  if (template === 'brand-banner') {
+    const columnCount = 1 + Number(Boolean(photoMarkup)) + Number(Boolean(logoMarkup))
+    const photoColumn = photoMarkup ? `<td width="${photoSize + 20}" style="vertical-align:middle;padding-right:14px;">${photoMarkup}</td>` : ''
+    const logoColumn = logoMarkup ? `<td width="${logoWidth + 24}" align="${data.logoAlignment}" style="vertical-align:middle;padding-left:14px;text-align:${data.logoAlignment};">${logoMarkup}</td>` : ''
+    const bannerRow = bannerMarkup ? `<tr><td colspan="${columnCount}" style="padding-top:14px;">${bannerMarkup}</td></tr>` : ''
+    return `<table width="${bannerWidth}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${bannerWidth}px;border-collapse:collapse;"><tr>${photoColumn}<td style="vertical-align:top;padding:0 16px;border-left:2px solid ${esc(data.accentColor)};">${identity(data)}${contactTable}</td>${logoColumn}</tr>${bannerRow}</table>`
   }
   if (template === 'compact') {
     return `<table cellpadding="0" cellspacing="0" border="0"><tr>${photoMarkup ? `<td style="vertical-align:middle;padding-right:9px;">${photoMarkup}</td>` : ''}<td style="vertical-align:middle;padding:0 10px 0 0;${photoMarkup ? `border-left:2px solid ${esc(data.accentColor)};padding-left:9px;` : ''}">${identity(data, true)}${contactTable}</td>${logoMarkup ? `<td style="vertical-align:middle;padding-left:10px;border-left:1px solid ${esc(data.accentColor)};">${logoMarkup}</td>` : ''}</tr></table>`
