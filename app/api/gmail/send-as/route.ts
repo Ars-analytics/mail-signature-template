@@ -13,7 +13,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 interface SendAsAlias {
-  email: string
+  sendAsEmail: string
   isPrimary?: boolean
   verificationStatus?: string
 }
@@ -98,8 +98,8 @@ export async function GET() {
 
     const payload = await response.json() as { sendAs?: SendAsAlias[] }
     const addresses = (payload.sendAs ?? [])
-      .filter(alias => alias.isPrimary === true && typeof alias.email === 'string')
-      .map(alias => ({ email: alias.email, isPrimary: Boolean(alias.isPrimary) }))
+      .filter(alias => alias.isPrimary === true && typeof alias.sendAsEmail === 'string')
+      .map(alias => ({ email: alias.sendAsEmail, isPrimary: Boolean(alias.isPrimary) }))
 
     return NextResponse.json({ addresses }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
@@ -169,8 +169,8 @@ export async function POST(request: Request) {
 
     const aliases = (await aliasesResponse.json() as { sendAs?: SendAsAlias[] }).sendAs ?? []
     const allowedAlias = aliases.find(alias =>
-      typeof alias.email === 'string' &&
-      alias.email.toLowerCase() === sendAsEmail.toLowerCase() &&
+      typeof alias.sendAsEmail === 'string' &&
+      alias.sendAsEmail.toLowerCase() === sendAsEmail.toLowerCase() &&
       alias.isPrimary === true,
     )
     if (!allowedAlias) {
@@ -178,7 +178,7 @@ export async function POST(request: Request) {
     }
 
     const updateUrl = new URL(
-      `https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs/${encodeURIComponent(allowedAlias.email)}`,
+      `https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs/${encodeURIComponent(allowedAlias.sendAsEmail)}`,
     )
     const response = await fetch(updateUrl, {
       method: 'PUT',
@@ -196,7 +196,7 @@ export async function POST(request: Request) {
     }
     if (!response.ok) return gmailApiFailure(response, 'update_signature')
 
-    return NextResponse.json({ updated: true, email: allowedAlias.email }, { headers: { 'Cache-Control': 'no-store' } })
+    return NextResponse.json({ updated: true, email: allowedAlias.sendAsEmail }, { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     return NextResponse.json({ error: 'Gmail could not be updated. Try again.' }, { status: 502 })
   }
