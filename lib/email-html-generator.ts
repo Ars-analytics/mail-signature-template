@@ -57,7 +57,7 @@ function addressRow(data: SignatureData) {
 function socials(data: SignatureData) {
   if (!data.showSocials) return ''
   const size = Math.min(Math.max(data.socialIconSize, 14), 20)
-  const items = socialFields.filter(field => data[field]).map(field => `<a href="${esc(url(socialHref(data[field])))}" style="display:inline-block;margin-right:7px;text-decoration:none;"><img src="${iconUrls[field]}" width="${size}" height="${size}" alt="${socialLabels[field]}" style="display:block;border:0;"></a>`).join('')
+  const items = socialFields.filter(field => data[field]).map(field => `<a href="${esc(url(socialHref(data[field])))}" style="display:inline-block;margin-right:7px;text-decoration:none;"><img src="${esc(iconUrls[field])}" width="${size}" height="${size}" alt="${socialLabels[field]}" style="display:block;border:0;"></a>`).join('')
   return items ? `<tr><td style="padding-top:7px;line-height:${size}px;">${items}</td></tr>` : ''
 }
 
