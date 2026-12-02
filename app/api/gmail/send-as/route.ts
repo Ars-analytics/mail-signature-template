@@ -55,8 +55,7 @@ async function gmailApiFailure(response: Response, action: 'load_addresses' | 'u
 }
 
 async function listAliases(token: string) {
-  const url = new URL('https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs')
-  url.searchParams.set('fields', 'sendAs(email,isPrimary,verificationStatus)')
+  const url = 'https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs'
 
   return fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
