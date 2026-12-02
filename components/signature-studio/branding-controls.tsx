@@ -17,7 +17,7 @@ const themes = [
   { name: 'Gold', primary: '#422006', secondary: '#92400e', accent: '#d97706' },
 ]
 
-type ImageField = 'employeePhoto' | 'companyLogo'
+type ImageField = 'employeePhoto' | 'companyLogo' | 'promotionalBanner'
 type Change = (field: keyof SignatureData, value: string | number | boolean) => void
 
 function externalImageUrl(value: string) {
@@ -33,7 +33,7 @@ function externalImageUrl(value: string) {
 
 export function BrandingControls({ data, onChange }: { data: SignatureData; onChange: Change }) {
   const [uploading, setUploading] = useState<ImageField | null>(null)
-  const [uploadErrors, setUploadErrors] = useState<Record<ImageField, string>>({ employeePhoto: '', companyLogo: '' })
+  const [uploadErrors, setUploadErrors] = useState<Record<ImageField, string>>({ employeePhoto: '', companyLogo: '', promotionalBanner: '' })
 
   async function uploadImage(field: ImageField, file?: File) {
     if (!file) return
@@ -51,9 +51,11 @@ export function BrandingControls({ data, onChange }: { data: SignatureData; onCh
 
       if (field === 'employeePhoto') {
         onChange('employeePhoto', payload.url)
-      } else {
+      } else if (field === 'companyLogo') {
         onChange('companyLogo', payload.url)
         onChange('logoUrl', '')
+      } else {
+        onChange('promotionalBanner', payload.url)
       }
     } catch (error) {
       setUploadErrors(current => ({
@@ -211,6 +213,64 @@ export function BrandingControls({ data, onChange }: { data: SignatureData; onCh
           {(data.companyLogo || data.logoUrl) && (
             <Button variant="outline" onClick={() => { onChange('companyLogo', ''); onChange('logoUrl', '') }}>
               <Trash2 data-icon="inline-start" />Remove Logo
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Promotional Banner</CardTitle>
+          <CardDescription>Add a wide campaign image beneath your contact details in the Brand Banner template.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <label className="flex min-h-28 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4 text-center" aria-busy={uploading === 'promotionalBanner'}>
+            <input
+              className="sr-only"
+              type="file"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              disabled={uploading === 'promotionalBanner'}
+              onChange={event => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                void uploadImage('promotionalBanner', file)
+              }}
+            />
+            {externalImageUrl(data.promotionalBanner) ? (
+              <img src={externalImageUrl(data.promotionalBanner)} alt="Promotional banner preview" className="max-h-24 max-w-full rounded-md object-contain" />
+            ) : uploading === 'promotionalBanner' ? (
+              <LoaderCircle className="size-6 animate-spin text-primary" aria-hidden="true" />
+            ) : (
+              <>
+                <span className="font-medium">Upload Promotional Banner</span>
+                <span className="text-xs text-muted-foreground">PNG, JPG or WebP · up to 5 MB</span>
+              </>
+            )}
+          </label>
+          {uploadErrors.promotionalBanner && <p className="text-sm text-destructive" role="alert">{uploadErrors.promotionalBanner}</p>}
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="promotionalBanner">Banner image URL</FieldLabel>
+              <Input
+                id="promotionalBanner"
+                type="url"
+                inputMode="url"
+                value={data.promotionalBanner.startsWith('data:') || data.promotionalBanner.startsWith('blob:') ? '' : data.promotionalBanner}
+                onChange={event => onChange('promotionalBanner', event.target.value)}
+                placeholder="https://company.com/campaign-banner.jpg"
+              />
+              <FieldDescription>Use a public HTTPS image. A wide landscape image works best in email signatures.</FieldDescription>
+            </Field>
+          </FieldGroup>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="bannerWidth">Banner max width: {data.bannerWidth}px</FieldLabel>
+              <Input id="bannerWidth" type="range" min="320" max="720" step="10" value={data.bannerWidth} onChange={event => onChange('bannerWidth', Number(event.target.value))} />
+            </Field>
+          </FieldGroup>
+          {data.promotionalBanner && (
+            <Button variant="outline" size="sm" className="w-fit" onClick={() => onChange('promotionalBanner', '')}>
+              <Trash2 data-icon="inline-start" />Remove Banner
             </Button>
           )}
         </CardContent>

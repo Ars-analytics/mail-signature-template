@@ -5,7 +5,7 @@ import { TEMPLATE_INFO, templateIds } from '@/lib/signature-data'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 
-const templateAccents = ['#2563eb', '#111827', '#14b8a6', '#e11d48', '#7c3aed']
+const templateAccents = ['#2563eb', '#111827', '#14b8a6', '#e11d48', '#7c3aed', '#0891b2']
 
 export function TemplateGallery({
   selectedTemplate,
@@ -36,6 +36,18 @@ export function TemplateGallery({
                       <span className="h-1.5 w-16 max-w-full rounded bg-primary/50" />
                     </div>
                     <span className="h-9 w-12 shrink-0 rounded border border-foreground/20 bg-background" />
+                  </div>
+                ) : id === 'brand-banner' ? (
+                  <div className="flex h-full flex-col justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="size-7 shrink-0 rounded-full border border-primary/40 bg-background" />
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5 border-l-2 border-primary/60 pl-2">
+                        <span className="h-2 w-20 max-w-full rounded bg-foreground/80" />
+                        <span className="h-1.5 w-14 max-w-full rounded bg-foreground/30" />
+                      </div>
+                      <span className="h-7 w-10 shrink-0 rounded border border-foreground/20 bg-background" />
+                    </div>
+                    <span className="h-7 w-full rounded-sm border border-foreground/10 bg-gradient-to-r from-foreground/20 via-primary/35 to-muted-foreground/20" />
                   </div>
                 ) : (
                   <>
