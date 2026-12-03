@@ -176,6 +176,30 @@ export function GmailSignatureSync({ signatureData }: { signatureData: Signature
         {notice && <p className="text-sm text-emerald-700 dark:text-emerald-400" role="status">{notice}</p>}
         {actionError && <p className="text-sm text-destructive" role="alert">{actionError}</p>}
         <p className="text-xs text-muted-foreground">Gmail is updated only when you select an address and press the update button.</p>
+        <details className="rounded-lg border bg-muted/20 p-4 text-sm">
+          <summary className="cursor-pointer font-medium text-foreground">Setup guide: use another Gmail account</summary>
+          <div className="mt-4 flex flex-col gap-4 text-muted-foreground">
+            <section aria-labelledby="gmail-account-steps">
+              <h3 id="gmail-account-steps" className="font-medium text-foreground">For each person or Gmail address</h3>
+              <ol className="mt-2 list-decimal space-y-2 pl-5">
+                <li>Open this app on the computer or browser you want to use and sign in with your app account. Create an app account first if you do not have one.</li>
+                <li>In this panel, choose <strong className="text-foreground">Connect Gmail</strong> and sign in to the Google account whose signature you want to change.</li>
+                <li>Review the Google permission request and allow access to Gmail signature settings. This app does not ask you to share your Google password.</li>
+                <li>Choose the correct Gmail address from the list, then select <strong className="text-foreground">Update Gmail signature</strong>.</li>
+                <li>Repeat these steps for another Google account. If you switch computers, open the app there and sign in again; connect Gmail on that browser if asked.</li>
+              </ol>
+            </section>
+            <section aria-labelledby="gmail-app-owner-steps">
+              <h3 id="gmail-app-owner-steps" className="font-medium text-foreground">If you deploy a separate copy of this app</h3>
+              <ol className="mt-2 list-decimal space-y-2 pl-5">
+                <li>Deploy the app to your Vercel project and make sure its database and authentication environment are configured.</li>
+                <li>Set up or attach the Google Gmail connector for that Vercel project using Vercel Connect, then authorize each user through the app&apos;s <strong className="text-foreground">Connect Gmail</strong> button.</li>
+                <li>If your organization requires its own Google OAuth client ID and secret, configure those in the connector/provider setup—not in this screen, source code, or a field shared with end users. Keep the client secret private and never send it to users.</li>
+              </ol>
+            </section>
+            <p className="text-xs">Only a primary Gmail send-as address is supported here. Secondary aliases may require administrator-managed Google Workspace domain-wide delegation.</p>
+          </div>
+        </details>
       </CardContent>
     </Card>
   )
