@@ -34,7 +34,7 @@ export async function POST() {
     const authorization = await startAuthorization(
       GMAIL_CONNECTOR_UID,
       gmailTokenParams(session.user.id),
-      { callbackUrl: callback.toString() },
+      { callbackUrl: callback.toString(), prompt: 'select_account' },
     )
 
     return NextResponse.json({ url: authorization.url })

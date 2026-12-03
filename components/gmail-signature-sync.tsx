@@ -166,6 +166,10 @@ export function GmailSignatureSync({ signatureData }: { signatureData: Signature
                 {isUpdating ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <Check data-icon="inline-start" />}
                 {isUpdating ? 'Updating…' : 'Update Gmail signature'}
               </Button>
+              <Button variant="outline" onClick={connectGmail} disabled={isConnecting}>
+                {isConnecting ? <LoaderCircle className="animate-spin" data-icon="inline-start" /> : <ExternalLink data-icon="inline-start" />}
+                Switch Google account
+              </Button>
               <Button variant="outline" onClick={() => void mutate()} disabled={isLoading}>
                 <RefreshCw data-icon="inline-start" />Refresh addresses
               </Button>
@@ -183,10 +187,11 @@ export function GmailSignatureSync({ signatureData }: { signatureData: Signature
               <h3 id="gmail-account-steps" className="font-medium text-foreground">For each person or Gmail address</h3>
               <ol className="mt-2 list-decimal space-y-2 pl-5">
                 <li>Open this app on the computer or browser you want to use and sign in with your app account. Create an app account first if you do not have one.</li>
-                <li>In this panel, choose <strong className="text-foreground">Connect Gmail</strong> and sign in to the Google account whose signature you want to change.</li>
+                <li>In this panel, choose <strong className="text-foreground">Connect Gmail</strong>. Google will show an account chooser; select the Gmail account whose signature you want to change.</li>
                 <li>Review the Google permission request and allow access to Gmail signature settings. This app does not ask you to share your Google password.</li>
-                <li>Choose the correct Gmail address from the list, then select <strong className="text-foreground">Update Gmail signature</strong>.</li>
-                <li>Repeat these steps for another Google account. If you switch computers, open the app there and sign in again; connect Gmail on that browser if asked.</li>
+                <li>Choose the correct primary Gmail address from the list, then select <strong className="text-foreground">Update Gmail signature</strong>.</li>
+                <li>To use a different Gmail account later, choose <strong className="text-foreground">Switch Google account</strong> and authorize the other account. Each person should use their own app sign-in; their Gmail connection is kept separate.</li>
+                <li>If you switch computers, open the app there and sign in again. Connect Gmail on that browser if prompted.</li>
               </ol>
             </section>
             <section aria-labelledby="gmail-app-owner-steps">
