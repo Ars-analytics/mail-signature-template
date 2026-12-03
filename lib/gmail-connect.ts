@@ -8,7 +8,7 @@ import {
   type ConnectTokenParams,
 } from '@vercel/connect'
 
-export const GMAIL_CONNECTOR_UID = 'google/gmail-signature-sync'
+export const GMAIL_CONNECTOR_UID = 'google/signature-gmail-oauth'
 export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic'
 
 export function gmailTokenParams(userId: string): ConnectTokenParams {
