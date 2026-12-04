@@ -19,6 +19,22 @@ interface ApiError extends Error {
   code?: string
 }
 
+const identityCheckMessages: Record<string, string> = {
+  identity_token_missing: 'Google ID token is missing from the signed-in account.',
+  identity_token_invalid: 'Google ID token failed signature, issuer, audience, or expiry validation.',
+  identity_email_unverified: 'Google email_verified is false or missing.',
+  identity_workspace_mismatch: 'Google hd is missing or does not match GOOGLE_WORKSPACE_DOMAIN.',
+  identity_session_mismatch: 'The verified Google email does not match the signed-in app account.',
+}
+
+const googleIdentityRecoveryCodes = new Set([
+  'identity_token_missing',
+  'identity_token_invalid',
+  'identity_email_unverified',
+  'identity_workspace_mismatch',
+  'identity_session_mismatch',
+])
+
 async function fetcher(url: string): Promise<SendAsResponse> {
   const response = await fetch(url, { cache: 'no-store' })
   const body = await response.json().catch(() => ({})) as { primaryEmail?: string; error?: string; code?: string }
@@ -34,6 +50,7 @@ async function fetcher(url: string): Promise<SendAsResponse> {
 export function GmailSignatureSync({ signatureData }: { signatureData: SignatureData }) {
   const { data: session, isPending: sessionPending } = authClient.useSession()
   const [isUpdating, setIsUpdating] = useState(false)
+  const [isConnectingGoogle, setIsConnectingGoogle] = useState(false)
   const [notice, setNotice] = useState('')
   const [actionError, setActionError] = useState('')
   const { data, error, isLoading, mutate } = useSWR<SendAsResponse, ApiError>(
@@ -43,6 +60,25 @@ export function GmailSignatureSync({ signatureData }: { signatureData: Signature
   )
 
   const address = data?.primaryEmail ?? ''
+  const identityCheck = error?.code ? identityCheckMessages[error.code] : undefined
+  const canReconnectGoogle = Boolean(error?.code && googleIdentityRecoveryCodes.has(error.code))
+
+  async function reconnectGoogleIdentity() {
+    setIsConnectingGoogle(true)
+    setActionError('')
+    try {
+      const result = await authClient.linkSocial({
+        provider: 'google',
+        callbackURL: '/',
+        scopes: ['openid', 'email'],
+      })
+      if (result.error) setActionError('Google identity sign-in could not be started. Please try again.')
+    } catch {
+      setActionError('Google identity sign-in could not be started. Please try again.')
+    } finally {
+      setIsConnectingGoogle(false)
+    }
+  }
 
   async function updateGmailSignature() {
     if (!address) return
@@ -82,8 +118,15 @@ export function GmailSignatureSync({ signatureData }: { signatureData: Signature
         ) : error ? (
           <div className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
             <p className="text-sm text-destructive" role="alert">{error.message || 'Workspace Gmail could not be loaded. Please try again.'}</p>
-            {error.code === 'workspace_email_unverified' && (
-              <Link href="/sign-in" className={buttonVariants({ variant: 'outline', className: 'w-fit' })}>Sign in with a verified Workspace account</Link>
+            {identityCheck && <p className="text-xs text-muted-foreground">Identity check: {identityCheck}</p>}
+            {error.code === 'google_oauth_config_missing' && (
+              <p className="text-sm text-muted-foreground">Set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET in the Vercel environment, then redeploy.</p>
+            )}
+            {canReconnectGoogle && (
+              <Button variant="outline" className="w-fit" onClick={() => void reconnectGoogleIdentity()} disabled={isConnectingGoogle}>
+                {isConnectingGoogle && <LoaderCircle className="animate-spin" data-icon="inline-start" />}
+                Verify Workspace identity with Google
+              </Button>
             )}
             <Button variant="outline" className="w-fit" onClick={() => void mutate()} disabled={isLoading}>
               <RefreshCw data-icon="inline-start" />Retry
@@ -122,7 +165,7 @@ export function GmailSignatureSync({ signatureData }: { signatureData: Signature
             <section aria-labelledby="workspace-employee-steps">
               <h3 id="workspace-employee-steps" className="font-medium text-foreground">For each employee</h3>
               <ol className="mt-2 list-decimal space-y-2 pl-5">
-                <li>Sign in to this app with a verified account whose email exactly matches your configured Workspace domain.</li>
+                <li>Sign in with Google using your managed Workspace account. The server validates the Google ID token before it uses that identity for domain-wide delegation.</li>
                 <li>The app reads the signed-in account&apos;s primary Gmail send-as address from Gmail. You cannot select or submit another employee&apos;s mailbox.</li>
                 <li>Review the signature in the editor, then choose <strong className="text-foreground">Update Gmail signature</strong>.</li>
               </ol>
@@ -136,7 +179,7 @@ export function GmailSignatureSync({ signatureData }: { signatureData: Signature
                 <li>After the Google Admin authorization and Vercel variables are in place, redeploy that environment. Domain-wide delegation will not work until those external settings are complete.</li>
               </ol>
             </section>
-            <p className="text-xs">This app uses its existing server-authenticated sign-in only to identify the employee. The per-user Gmail OAuth connector is not used for signature access and is not required for sign-in.</p>
+            <p className="text-xs">Google OAuth is used only to establish the employee identity with the openid and email scopes. Gmail signature updates use the existing service account with domain-wide delegation; the service-account client ID is not used to validate the Google ID token.</p>
           </div>
         </details>
       </CardContent>
