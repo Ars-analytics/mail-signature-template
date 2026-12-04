@@ -4,6 +4,7 @@ import { auth } from '@/lib/auth'
 import {
   createWorkspaceGmailClient,
   getPrimarySendAsEmail,
+  getVerifiedWorkspaceIdentity,
   toWorkspaceGmailError,
   WorkspaceGmailError,
 } from '@/lib/workspace-gmail'
@@ -37,7 +38,8 @@ export async function GET() {
   }
 
   try {
-    const { gmail } = createWorkspaceGmailClient(session.user)
+    const identity = await getVerifiedWorkspaceIdentity(session.user.id, session.user.email)
+    const { gmail } = createWorkspaceGmailClient(identity)
     const primaryEmail = await getPrimarySendAsEmail(gmail)
     return NextResponse.json({ primaryEmail }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
@@ -91,7 +93,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { gmail } = createWorkspaceGmailClient(session.user)
+    const identity = await getVerifiedWorkspaceIdentity(session.user.id, session.user.email)
+    const { gmail } = createWorkspaceGmailClient(identity)
     const primaryEmail = await getPrimarySendAsEmail(gmail)
     await gmail.users.settings.sendAs.update({
       userId: 'me',

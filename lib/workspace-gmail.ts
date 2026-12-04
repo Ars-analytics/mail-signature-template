@@ -1,6 +1,9 @@
 import 'server-only'
 
+import { and, desc, eq } from 'drizzle-orm'
 import { google } from 'googleapis'
+import { db } from '@/lib/db'
+import { account } from '@/lib/db/schema'
 
 export const GMAIL_SETTINGS_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic'
 
@@ -15,9 +18,11 @@ export class WorkspaceGmailError extends Error {
   }
 }
 
-interface AuthenticatedUser {
-  email?: string | null
-  emailVerified?: boolean
+const verifiedWorkspaceIdentityBrand: unique symbol = Symbol('verified-workspace-identity')
+
+export interface VerifiedWorkspaceIdentity {
+  readonly email: string
+  readonly [verifiedWorkspaceIdentityBrand]: true
 }
 
 interface WorkspaceConfig {
@@ -27,8 +32,38 @@ interface WorkspaceConfig {
   serviceAccountClientId: string
 }
 
-function readWorkspaceConfig(): WorkspaceConfig {
+function readWorkspaceDomain() {
   const domain = process.env.GOOGLE_WORKSPACE_DOMAIN?.trim().toLowerCase().replace(/^@/, '')
+  if (!domain || domain.includes('@') || domain.includes('/') || domain.includes(' ')) {
+    throw new WorkspaceGmailError(
+      'workspace_domain_invalid',
+      'GOOGLE_WORKSPACE_DOMAIN must contain only your Workspace domain, for example example.com.',
+      503,
+    )
+  }
+  return domain
+}
+
+function readGoogleOAuthClientId() {
+  const clientId = process.env.GOOGLE_OAUTH_CLIENT_ID?.trim()
+  const clientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim()
+  const missing = [
+    ['GOOGLE_OAUTH_CLIENT_ID', clientId],
+    ['GOOGLE_OAUTH_CLIENT_SECRET', clientSecret],
+  ].filter((entry): entry is [string, string | undefined] => !entry[1]).map(([name]) => name)
+
+  if (missing.length) {
+    throw new WorkspaceGmailError(
+      'google_oauth_config_missing',
+      `Google Workspace identity sign-in is not configured. Set ${missing.join(' and ')} in Vercel, then redeploy.`,
+      503,
+    )
+  }
+  return clientId!
+}
+
+function readWorkspaceConfig(): WorkspaceConfig {
+  const domain = readWorkspaceDomain()
   const serviceAccountEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim()
   const privateKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.trim()
   const serviceAccountClientId = process.env.GOOGLE_SERVICE_ACCOUNT_CLIENT_ID?.trim()
@@ -64,14 +99,6 @@ function readWorkspaceConfig(): WorkspaceConfig {
     )
   }
 
-  if (!domain || domain.includes('@') || domain.includes('/') || domain.includes(' ')) {
-    throw new WorkspaceGmailError(
-      'workspace_domain_invalid',
-      'GOOGLE_WORKSPACE_DOMAIN must contain only your Workspace domain, for example example.com.',
-      503,
-    )
-  }
-
   return {
     domain,
     serviceAccountEmail,
@@ -80,16 +107,8 @@ function readWorkspaceConfig(): WorkspaceConfig {
   }
 }
 
-function getVerifiedEmployeeEmail(user: AuthenticatedUser, domain: string) {
-  const email = user.email?.trim().toLowerCase()
-  if (!email || user.emailVerified !== true) {
-    throw new WorkspaceGmailError(
-      'workspace_email_unverified',
-      'Your app sign-in email is not verified. Signature updates are disabled until you sign in with a verified Workspace identity.',
-      403,
-    )
-  }
-
+function getVerifiedEmployeeEmail(emailValue: string, domain: string) {
+  const email = emailValue.trim().toLowerCase()
   const atIndex = email.lastIndexOf('@')
   if (atIndex < 1 || email.slice(atIndex + 1) !== domain) {
     throw new WorkspaceGmailError(
@@ -98,13 +117,94 @@ function getVerifiedEmployeeEmail(user: AuthenticatedUser, domain: string) {
       403,
     )
   }
-
   return email
 }
 
-export function createWorkspaceGmailClient(user: AuthenticatedUser) {
+export async function getVerifiedWorkspaceIdentity(userId: string, sessionEmail?: string | null): Promise<VerifiedWorkspaceIdentity> {
+  const domain = readWorkspaceDomain()
+  const clientId = readGoogleOAuthClientId()
+  const [linkedGoogleAccount] = await db
+    .select({ idToken: account.idToken })
+    .from(account)
+    .where(and(eq(account.userId, userId), eq(account.providerId, 'google')))
+    .orderBy(desc(account.updatedAt))
+    .limit(1)
+
+  const idToken = linkedGoogleAccount?.idToken?.trim()
+  if (!idToken) {
+    throw new WorkspaceGmailError(
+      'identity_token_missing',
+      'No Google ID token is linked to this app session. Sign in with Google to verify your Workspace identity.',
+      403,
+    )
+  }
+
+  const payload = await (async () => {
+    try {
+      const ticket = await new google.auth.OAuth2().verifyIdToken({ idToken, audience: clientId })
+      const claims = ticket.getPayload()
+      const audiences = Array.isArray(claims?.aud) ? claims.aud : [claims?.aud]
+      const issuerValid = claims?.iss === 'accounts.google.com' || claims?.iss === 'https://accounts.google.com'
+      const audienceValid = audiences.includes(clientId) && (!claims?.azp || claims.azp === clientId)
+      const expiryValid = typeof claims?.exp === 'number' && claims.exp > Math.floor(Date.now() / 1000)
+
+      if (!claims || !issuerValid || !audienceValid || !expiryValid) throw new Error('Invalid Google ID token claims')
+      return claims
+    } catch {
+      throw new WorkspaceGmailError(
+        'identity_token_invalid',
+        'Google ID token validation failed. Its signature, issuer, audience, or expiry is invalid; sign in with Google again.',
+        403,
+      )
+    }
+  })()
+
+  if (payload.email_verified !== true) {
+    throw new WorkspaceGmailError(
+      'identity_email_unverified',
+      'Google email_verified is false or missing. Signature updates require Google to confirm this Workspace email.',
+      403,
+    )
+  }
+
+  if (payload.hd?.trim().toLowerCase() !== domain) {
+    throw new WorkspaceGmailError(
+      'identity_workspace_mismatch',
+      'Google hd is missing or does not match GOOGLE_WORKSPACE_DOMAIN. Sign in with an account managed by the configured Workspace domain.',
+      403,
+    )
+  }
+
+  if (!payload.email) {
+    throw new WorkspaceGmailError(
+      'identity_token_invalid',
+      'Google ID token validation failed because the verified email claim is missing. Sign in with Google again.',
+      403,
+    )
+  }
+
+  const employeeEmail = getVerifiedEmployeeEmail(payload.email, domain)
+  if (!sessionEmail || employeeEmail !== sessionEmail.trim().toLowerCase()) {
+    throw new WorkspaceGmailError(
+      'identity_session_mismatch',
+      'The verified Google email does not match the current app account. Sign in again with the same Workspace identity.',
+      403,
+    )
+  }
+
+  return Object.freeze({ email: employeeEmail, [verifiedWorkspaceIdentityBrand]: true as const })
+}
+
+export function createWorkspaceGmailClient(identity: VerifiedWorkspaceIdentity) {
+  if (identity[verifiedWorkspaceIdentityBrand] !== true) {
+    throw new WorkspaceGmailError(
+      'identity_not_verified',
+      'A verified Google Workspace identity is required before Gmail can be updated.',
+      403,
+    )
+  }
   const config = readWorkspaceConfig()
-  const employeeEmail = getVerifiedEmployeeEmail(user, config.domain)
+  const employeeEmail = getVerifiedEmployeeEmail(identity.email, config.domain)
   const auth = new google.auth.JWT({
     email: config.serviceAccountEmail,
     key: config.privateKey,

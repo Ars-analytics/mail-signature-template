@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Field, FieldGroup, FieldLabel, FieldDescription } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 
-export function AuthForm() {
+export function AuthForm({ googleSignInConfigured }: { googleSignInConfigured: boolean }) {
   const router = useRouter()
   const [mode, setMode] = useState<'sign-in' | 'sign-up'>('sign-in')
   const [name, setName] = useState('')
@@ -18,6 +18,20 @@ export function AuthForm() {
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  async function handleGoogleSignIn() {
+    setError('')
+    setIsSubmitting(true)
+
+    try {
+      const result = await authClient.signIn.social({ provider: 'google', callbackURL: '/' })
+      if (result.error) setError('Google sign-in could not be completed. Please try again.')
+    } catch {
+      setError('Google sign-in could not be completed. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -54,10 +68,21 @@ export function AuthForm() {
         </div>
         <CardTitle>{mode === 'sign-in' ? 'Sign in to your account' : 'Create your account'}</CardTitle>
         <CardDescription>
-          Sign in to securely connect and update your own Gmail signature.
+          Google sign-in verifies your Workspace identity before Gmail signature updates.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-5">
+        {googleSignInConfigured ? (
+          <Button type="button" variant="outline" className="w-full" onClick={() => void handleGoogleSignIn()} disabled={isSubmitting}>
+            {isSubmitting && <LoaderCircle className="animate-spin" data-icon="inline-start" />}
+            Continue with Google
+          </Button>
+        ) : (
+          <p className="text-sm text-muted-foreground" role="status">
+            Google Workspace sign-in is not configured. Add GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET to Vercel.
+          </p>
+        )}
+
         <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
           <FieldGroup>
             {mode === 'sign-up' && (

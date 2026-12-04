@@ -9,9 +9,13 @@ export default async function SignInPage() {
   const session = await auth.api.getSession({ headers: await headers() })
   if (session?.user) redirect('/')
 
+  const googleSignInConfigured = Boolean(
+    process.env.GOOGLE_OAUTH_CLIENT_ID?.trim() && process.env.GOOGLE_OAUTH_CLIENT_SECRET?.trim(),
+  )
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-10">
-      <AuthForm />
+      <AuthForm googleSignInConfigured={googleSignInConfigured} />
     </main>
   )
 }
